@@ -29,7 +29,7 @@ static const char* MQTT_USERNAME = "";
 static const char* MQTT_PASSWORD = "";
 
 // Giới hạn bộ nhớ & bảo vệ bản tin MQTT
-static const size_t MQTT_MAX_PACKET_SIZE = 1536;
+static const size_t SMARTFARM_MQTT_BUFFER_SIZE = 1536;
 static const size_t RPC_MAX_PAYLOAD_LEN = 1024;
 static const uint8_t RPC_DEDUP_CACHE_SIZE = 16;
 

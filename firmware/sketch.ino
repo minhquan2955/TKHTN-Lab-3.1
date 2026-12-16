@@ -1275,7 +1275,7 @@ void setupNetwork() {
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD, 6); // Kênh 6 tối ưu tốc độ bắt Wi-Fi trên Wokwi
   mqtt.setServer(MQTT_HOST, MQTT_PORT);
   mqtt.setCallback(mqttCallback);
-  mqtt.setBufferSize(MQTT_MAX_PACKET_SIZE); // Tăng bộ đệm MQTT để chứa đủ gói JSON nhiều trường dữ liệu
+  mqtt.setBufferSize(SMARTFARM_MQTT_BUFFER_SIZE); // Tăng bộ đệm MQTT để chứa đủ gói JSON nhiều trường dữ liệu
   mqtt.setKeepAlive(30);
   mqtt.setSocketTimeout(2);
   lastWiFiAttempt = millis();
