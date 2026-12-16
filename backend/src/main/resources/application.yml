@@ -67,9 +67,9 @@ app:
     connection-timeout-seconds: ${MQTT_CONNECTION_TIMEOUT_SECONDS:10}
     max-payload-bytes: 16384
   telemetry:
-    offline-timeout-seconds: ${OFFLINE_TIMEOUT_SECONDS:15}
+    offline-timeout-seconds: ${OFFLINE_TIMEOUT_SECONDS:45}
   command:
-    timeout-seconds: ${COMMAND_TIMEOUT_SECONDS:10}
+    timeout-seconds: ${COMMAND_TIMEOUT_SECONDS:25}
 
 logging:
   level:

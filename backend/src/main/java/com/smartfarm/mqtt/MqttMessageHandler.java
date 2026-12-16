@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 
 @Component
@@ -27,6 +28,7 @@ public class MqttMessageHandler implements MqttCallbackExtended {
     private final RpcResponseHandler rpcResponseHandler;
     private final DeviceStatusHandler deviceStatusHandler;
     private final AlarmMessageHandler alarmHandler;
+    private final ConcurrentHashMap<String, Object> deviceLocks = new ConcurrentHashMap<>();
 
     public MqttMessageHandler(
             MqttConnectionManager connectionManager,
@@ -99,16 +101,19 @@ public class MqttMessageHandler implements MqttCallbackExtended {
     }
 
     public void processAsync(MqttTopicService.ParsedTopic parsed, String jsonText, String rawTopic) {
-        try {
-            JsonNode payload = objectMapper.readTree(jsonText);
-            switch (parsed.kind()) {
-                case TELEMETRY -> telemetryHandler.handle(parsed.deviceCode(), payload);
-                case RPC_RESPONSE -> rpcResponseHandler.handle(parsed.deviceCode(), parsed.requestId(), payload);
-                case STATUS -> deviceStatusHandler.handle(parsed.deviceCode(), payload);
-                case ALARM -> alarmHandler.handle(parsed.deviceCode(), payload);
+        Object lock = deviceLocks.computeIfAbsent(parsed.deviceCode(), k -> new Object());
+        synchronized (lock) {
+            try {
+                JsonNode payload = objectMapper.readTree(jsonText);
+                switch (parsed.kind()) {
+                    case TELEMETRY -> telemetryHandler.handle(parsed.deviceCode(), payload);
+                    case RPC_RESPONSE -> rpcResponseHandler.handle(parsed.deviceCode(), parsed.requestId(), payload);
+                    case STATUS -> deviceStatusHandler.handle(parsed.deviceCode(), payload);
+                    case ALARM -> alarmHandler.handle(parsed.deviceCode(), payload);
+                }
+            } catch (Exception e) {
+                log.warn("Lỗi xử lý bản tin MQTT topic={}: {}", rawTopic, e.getMessage());
             }
-        } catch (Exception e) {
-            log.warn("Lỗi xử lý bản tin MQTT topic={}: {}", rawTopic, e.getMessage());
         }
     }
 

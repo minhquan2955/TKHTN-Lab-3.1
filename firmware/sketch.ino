@@ -1276,8 +1276,8 @@ void setupNetwork() {
   mqtt.setServer(MQTT_HOST, MQTT_PORT);
   mqtt.setCallback(mqttCallback);
   mqtt.setBufferSize(SMARTFARM_MQTT_BUFFER_SIZE); // Tăng bộ đệm MQTT để chứa đủ gói JSON nhiều trường dữ liệu
-  mqtt.setKeepAlive(30);
-  mqtt.setSocketTimeout(2);
+  mqtt.setKeepAlive(60);
+  mqtt.setSocketTimeout(5);
   lastWiFiAttempt = millis();
   Serial.println("[WiFi] Connecting...");
 }
