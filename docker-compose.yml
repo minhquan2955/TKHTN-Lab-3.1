@@ -1,0 +1,94 @@
+services:
+  smartfarm-mysql:
+    image: mysql:8.4
+    container_name: smartfarm-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-smartfarm}
+      MYSQL_USER: ${MYSQL_USER:-smartfarm_app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?MYSQL_PASSWORD must be set}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD must be set}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - smartfarm-mysql-data:/var/lib/mysql
+    networks:
+      - smartfarm-net
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  smartfarm-backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: smartfarm-backend
+    restart: unless-stopped
+    depends_on:
+      smartfarm-mysql:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://smartfarm-mysql:3306/${MYSQL_DATABASE:-smartfarm}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:-smartfarm_app}
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+      JWT_ACCESS_EXPIRATION_MS: ${JWT_ACCESS_EXPIRATION_MS:-900000}
+      JWT_REFRESH_EXPIRATION_MS: ${JWT_REFRESH_EXPIRATION_MS:-604800000}
+      APP_ADMIN_USERNAME: ${APP_ADMIN_USERNAME:-admin}
+      APP_ADMIN_EMAIL: ${APP_ADMIN_EMAIL:-admin@smartfarm.local}
+      APP_ADMIN_PASSWORD: ${APP_ADMIN_PASSWORD:?APP_ADMIN_PASSWORD must be set}
+      MQTT_ENABLED: "true"
+      MQTT_BROKER_URL: ${MQTT_BROKER_URL:-tcp://broker.hivemq.com:1883}
+      MQTT_NAMESPACE: ${MQTT_NAMESPACE:-sf-lab31-9f4k2m}
+      MQTT_CLIENT_ID_PREFIX: ${MQTT_CLIENT_ID_PREFIX:-smartfarm-backend}
+      MQTT_USERNAME: ${MQTT_USERNAME:-}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:-}
+      MQTT_QOS: ${MQTT_QOS:-1}
+      MQTT_KEEPALIVE_SECONDS: ${MQTT_KEEPALIVE_SECONDS:-30}
+      MQTT_CONNECTION_TIMEOUT_SECONDS: ${MQTT_CONNECTION_TIMEOUT_SECONDS:-10}
+      OFFLINE_TIMEOUT_SECONDS: ${OFFLINE_TIMEOUT_SECONDS:-15}
+      COMMAND_TIMEOUT_SECONDS: ${COMMAND_TIMEOUT_SECONDS:-10}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3080,http://127.0.0.1:3080}
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+    networks:
+      - smartfarm-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 45s
+
+  smartfarm-frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: smartfarm-frontend
+    restart: unless-stopped
+    depends_on:
+      smartfarm-backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-3080}:80"
+    networks:
+      - smartfarm-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  smartfarm-mysql-data:
+    name: smartfarm-mysql-data
+
+networks:
+  smartfarm-net:
+    name: smartfarm-net
+    driver: bridge

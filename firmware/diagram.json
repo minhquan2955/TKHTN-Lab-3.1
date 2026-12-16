@@ -1,0 +1,314 @@
+{
+  "version": 1,
+  "author": "Lab 3.1 - Smart Farm IoT",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "wokwi-esp32-devkit-v1",
+      "id": "esp",
+      "top": 100,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-dht22",
+      "id": "dht",
+      "top": -40,
+      "left": -300,
+      "attrs": {
+        "temperature": "28",
+        "humidity": "70"
+      }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "soilA",
+      "top": 120,
+      "left": -300,
+      "attrs": {
+        "value": "256"
+      }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "soilB",
+      "top": 250,
+      "left": -300,
+      "attrs": {
+        "value": "665"
+      }
+    },
+    {
+      "type": "wokwi-photoresistor-sensor",
+      "id": "ldr",
+      "top": 390,
+      "left": -300,
+      "attrs": {
+        "lux": "500"
+      }
+    },
+    {
+      "type": "wokwi-hc-sr04",
+      "id": "water",
+      "top": 510,
+      "left": -310,
+      "attrs": {
+        "distance": "20"
+      }
+    },
+    {
+      "type": "wokwi-lcd2004",
+      "id": "lcd",
+      "top": -120,
+      "left": -80,
+      "attrs": {
+        "pins": "i2c",
+        "i2cAddress": "0x27"
+      }
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "buzzer",
+      "top": 450,
+      "left": 0,
+      "attrs": {
+        "volume": "0.2"
+      }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "relayPump",
+      "top": -60,
+      "left": 280,
+      "attrs": {
+        "transistor": "pnp"
+      }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "relayValveA",
+      "top": 60,
+      "left": 280,
+      "attrs": {
+        "transistor": "pnp"
+      }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "relayValveB",
+      "top": 180,
+      "left": 280,
+      "attrs": {
+        "transistor": "pnp"
+      }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "relayFan",
+      "top": 300,
+      "left": 280,
+      "attrs": {
+        "transistor": "pnp"
+      }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "relayLamp",
+      "top": 420,
+      "left": 280,
+      "attrs": {
+        "transistor": "pnp"
+      }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "relayMist",
+      "top": 540,
+      "left": 280,
+      "attrs": {
+        "transistor": "pnp"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledPump",
+      "top": -60,
+      "left": 540,
+      "attrs": {
+        "color": "blue",
+        "label": "PUMP"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledValveA",
+      "top": 60,
+      "left": 540,
+      "attrs": {
+        "color": "green",
+        "label": "VALVE A"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledValveB",
+      "top": 180,
+      "left": 540,
+      "attrs": {
+        "color": "green",
+        "label": "VALVE B"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledFan",
+      "top": 300,
+      "left": 540,
+      "attrs": {
+        "color": "red",
+        "label": "FAN"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledLamp",
+      "top": 420,
+      "left": 540,
+      "attrs": {
+        "color": "yellow",
+        "label": "LAMP"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledMist",
+      "top": 540,
+      "left": 540,
+      "attrs": {
+        "color": "white",
+        "label": "MIST"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "rPump",
+      "top": -10,
+      "left": 450,
+      "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "rValveA",
+      "top": 110,
+      "left": 450,
+      "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "rValveB",
+      "top": 230,
+      "left": 450,
+      "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "rFan",
+      "top": 350,
+      "left": 450,
+      "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "rLamp",
+      "top": 470,
+      "left": 450,
+      "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "rMist",
+      "top": 590,
+      "left": 450,
+      "attrs": { "value": "220" }
+    }
+  ],
+  "connections": [
+    ["esp:3V3", "dht:VCC", "red", []],
+    ["esp:GND.1", "dht:GND", "black", []],
+    ["esp:D15", "dht:SDA", "green", []],
+
+    ["esp:3V3", "soilA:VCC", "red", []],
+    ["esp:GND.1", "soilA:GND", "black", []],
+    ["esp:D34", "soilA:SIG", "orange", []],
+
+    ["esp:3V3", "soilB:VCC", "red", []],
+    ["esp:GND.1", "soilB:GND", "black", []],
+    ["esp:D35", "soilB:SIG", "orange", []],
+
+    ["esp:3V3", "ldr:VCC", "red", []],
+    ["esp:GND.1", "ldr:GND", "black", []],
+    ["esp:D32", "ldr:AO", "purple", []],
+
+    ["esp:VIN", "water:VCC", "red", []],
+    ["esp:GND.1", "water:GND", "black", []],
+    ["esp:D18", "water:TRIG", "blue", []],
+    ["esp:D19", "water:ECHO", "green", []],
+
+    ["esp:VIN", "lcd:VCC", "red", []],
+    ["esp:GND.1", "lcd:GND", "black", []],
+    ["esp:D21", "lcd:SDA", "green", []],
+    ["esp:D22", "lcd:SCL", "blue", []],
+
+    ["esp:D33", "buzzer:2", "purple", []],
+    ["esp:GND.1", "buzzer:1", "black", []],
+
+    ["esp:VIN", "relayPump:VCC", "red", []],
+    ["esp:GND.2", "relayPump:GND", "black", []],
+    ["esp:D26", "relayPump:IN", "blue", []],
+    ["esp:VIN", "relayPump:COM", "red", []],
+    ["relayPump:NO", "rPump:1", "blue", []],
+    ["rPump:2", "ledPump:A", "blue", []],
+    ["ledPump:C", "esp:GND.2", "black", []],
+
+    ["esp:VIN", "relayValveA:VCC", "red", []],
+    ["esp:GND.2", "relayValveA:GND", "black", []],
+    ["esp:D27", "relayValveA:IN", "green", []],
+    ["esp:VIN", "relayValveA:COM", "red", []],
+    ["relayValveA:NO", "rValveA:1", "green", []],
+    ["rValveA:2", "ledValveA:A", "green", []],
+    ["ledValveA:C", "esp:GND.2", "black", []],
+
+    ["esp:VIN", "relayValveB:VCC", "red", []],
+    ["esp:GND.2", "relayValveB:GND", "black", []],
+    ["esp:D25", "relayValveB:IN", "green", []],
+    ["esp:VIN", "relayValveB:COM", "red", []],
+    ["relayValveB:NO", "rValveB:1", "green", []],
+    ["rValveB:2", "ledValveB:A", "green", []],
+    ["ledValveB:C", "esp:GND.2", "black", []],
+
+    ["esp:VIN", "relayFan:VCC", "red", []],
+    ["esp:GND.2", "relayFan:GND", "black", []],
+    ["esp:D23", "relayFan:IN", "orange", []],
+    ["esp:VIN", "relayFan:COM", "red", []],
+    ["relayFan:NO", "rFan:1", "orange", []],
+    ["rFan:2", "ledFan:A", "orange", []],
+    ["ledFan:C", "esp:GND.2", "black", []],
+
+    ["esp:VIN", "relayLamp:VCC", "red", []],
+    ["esp:GND.2", "relayLamp:GND", "black", []],
+    ["esp:D16", "relayLamp:IN", "yellow", []],
+    ["esp:VIN", "relayLamp:COM", "red", []],
+    ["relayLamp:NO", "rLamp:1", "yellow", []],
+    ["rLamp:2", "ledLamp:A", "yellow", []],
+    ["ledLamp:C", "esp:GND.2", "black", []],
+
+    ["esp:VIN", "relayMist:VCC", "red", []],
+    ["esp:GND.2", "relayMist:GND", "black", []],
+    ["esp:D17", "relayMist:IN", "purple", []],
+    ["esp:VIN", "relayMist:COM", "red", []],
+    ["relayMist:NO", "rMist:1", "purple", []],
+    ["rMist:2", "ledMist:A", "purple", []],
+    ["ledMist:C", "esp:GND.2", "black", []]
+  ],
+  "dependencies": {}
+}

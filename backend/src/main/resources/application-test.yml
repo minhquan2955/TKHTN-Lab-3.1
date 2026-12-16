@@ -1,0 +1,31 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:smartfarm_test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+app:
+  security:
+    jwt:
+      secret: test-jwt-secret-key-minimum-64-characters-long-for-hs256-signing-2026
+      access-expiration-ms: 900000
+      refresh-expiration-ms: 604800000
+    bootstrap-admin:
+      username: admin
+      email: admin@smartfarm.local
+      password: TestAdminPassword123!
+  mqtt:
+    enabled: false
+    broker-url: tcp://localhost:1883
+    namespace: sf-lab31-test
+  telemetry:
+    offline-timeout-seconds: 15
+  command:
+    timeout-seconds: 2
