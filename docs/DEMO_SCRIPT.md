@@ -1,26 +1,19 @@
-# KỊCH BẢN DEMO BẢO VỆ LAB 3.1 (DEMO SCRIPT)
+# Kịch bản demo Lab 3.1 · Vườn rau hai luống
 
-## Chuẩn bị trước khi trình bày (2 phút)
-1. Chạy `docker compose ps` đảm bảo 3 container `smartfarm-mysql`, `smartfarm-backend`, `smartfarm-frontend` ở trạng thái `Up (healthy)`.
-2. Mở trình duyệt truy cập `http://localhost:3080` (Dashboard) và `http://localhost:8080/swagger-ui.html` (Swagger UI).
-3. Mở Wokwi Project `https://wokwi.com/projects/482657005563505665`, nạp `firmware/mqtt_config.h` và `firmware/sketch.ino`, nhấn **Start Simulation**.
+## Chuẩn bị
 
-## Trình tự Demo trực tiếp (8 phút)
-1. **Kiểm tra Health & Kết nối HiveMQ (1 phút)**:
-   - Vào trang **Cài đặt** (`/settings`) hoặc gọi `GET /api/v1/health/system` để chứng minh Backend (`UP`), MySQL (`UP`), HiveMQ (`UP`, `tcp://broker.hivemq.com:1883`) và ESP32 (`ONLINE`).
-2. **Luồng Telemetry ESP32 → Dashboard (1.5 phút)**:
-   - Trên Wokwi, kéo thanh trượt DHT22 (nhiệt độ lên `36°C`) hoặc biến trở `soilA` (xuống `20%`).
-   - Quan sát Serial Monitor gửi `[MQTT] Telemetry sent` và Dashboard React tự động cập nhật realtime qua WebSocket (không cần bấm F5).
-   - Chứng minh chế độ **AUTO** trên ESP32 tự mở Van A, đợi `500ms` rồi bật Bơm; nhiệt độ `> 35°C` tự bật Quạt.
-3. **Luồng Điều khiển từ xa RPC (2 phút)**:
-   - Vào trang **Điều khiển thiết bị** (`/control`), bấm **Chuyển sang MANUAL** → quan sát trạng thái `SENT` chuyển sang `SUCCESS` khi ESP32 phản hồi.
-   - Bật/tắt **Quạt**, **Đèn**, **Phun sương** → quan sát LED tương ứng trên mạch Wokwi sáng/tắt ngay lập tức.
-   - Vào **Quản lý tưới tiêu** (`/irrigation`), bấm **Tưới Khu vực A** → chứng minh bơm chỉ chạy sau khi Van A mở.
-4. **Kiểm chứng An toàn Thủy lực & Bảo vệ Mực nước (1.5 phút)**:
-   - Trên Wokwi, kéo cảm biến siêu âm HC-SR04 sao cho `distance = 90cm` (`waterLevel = 10% < 15%`).
-   - Quan sát ESP32 ngắt bơm khẩn cấp, kêu Buzzer, hiện `LOW WATER - LOCKED` trên LCD; Dashboard hiện cảnh báo `LOW_WATER (CRITICAL)` và khóa nút tưới kèm lý do rõ ràng.
-5. **Offline Edge Computing (1 phút)**:
-   - Ngắt Wi-Fi/MQTT hoặc dừng container Backend trong giây lát: chứng minh ESP32 vẫn tự điều khiển Hysteresis cục bộ và bảo vệ bơm bình thường trên LCD/LED.
-6. **Phân tích, CSV & Bảo mật RBAC (1 phút)**:
-   - Vào **Phân tích dữ liệu** (`/analytics`) xem Min/Max/Avg và tải xuống file CSV.
-   - Vào **Nhật ký điều khiển** (`/history`) xem `requestId`, `status` (`SUCCESS`/`REJECTED`) và **Người dùng** (`/users`) giới thiệu phân quyền `ADMIN` / `OPERATOR` / `VIEWER`.
+1. Chạy hệ thống theo [hướng dẫn triển khai](DEPLOYMENT.md). Kiểm tra ba dịch vụ bằng `docker compose ps` và mở [trang trạng thái](http://localhost:3080/api/v1/health/system) để kiểm tra backend, MySQL và MQTT.
+2. Chạy [firmware trong Wokwi](../firmware/README.md). Mở Serial Monitor và dashboard, đăng nhập bằng `ADMIN` hoặc `OPERATOR`, chọn `esp32-farm-01`.
+3. Mở dashboard trên điện thoại cùng Wi-Fi và chuẩn bị hai tab trên máy tính cho Wokwi và trang tưới. Xem [cách cấu hình LAN](DEPLOYMENT.md#truy-cập-bằng-điện-thoại).
+
+## Trình tự khoảng 8 phút
+
+| Bước | Thao tác | Kết quả cần quan sát |
+| --- | --- | --- |
+| **1. Giám sát môi trường** | Thay đổi nhiệt độ DHT22 hoặc một cảm biến khác trên Wokwi. | Dashboard và trang giám sát nhận giá trị mới qua WebSocket. |
+| **2. Tưới AUTO luống A** | Để bể trên ngưỡng phục hồi. Giữ luống B đủ ẩm, đặt luống A thấp hơn ngưỡng bật đang hiển thị. | Van A mở trước bơm theo độ trễ 500 ms. Sau khi ESP32 gửi mẫu có cả bơm và van A đang bật, luống A hiển thị **Đang tưới**. Nhật ký ghi một phiên AUTO. |
+| **3. Khóa cạn nước** | Trong lúc tưới, tăng khoảng cách HC-SR04 lên 90 cm để mực nước quy đổi còn 10%. | ESP32 dừng bơm, LCD/Buzzer và dashboard báo bảo vệ. Nhật ký ghi **Dừng do mực nước thấp** khi backend nhận mẫu dừng kèm cờ khóa nước. |
+| **4. Điều khiển từ điện thoại** | Phục hồi nước trên 20%, chuyển MANUAL và tưới luống B. Gửi lệnh dừng, rồi bật hoặc tắt quạt từ trang điều khiển trên điện thoại. | Wokwi đổi relay tương ứng. Nhật ký tưới ghi phiên MANUAL của luống B. Nhật ký điều khiển ghi kết quả RPC từ ESP32. |
+| **5. Thử gián đoạn telemetry** | Đưa hệ thống về AUTO và bắt đầu một phiên. Sau khi thấy phiên đang chạy, dừng riêng backend bằng `docker compose stop smartfarm-backend`. Quan sát LCD/relay trong Wokwi rồi khởi động lại bằng `docker compose up -d smartfarm-backend`. | ESP32 tiếp tục xử lý cục bộ. Nếu khoảng trống telemetry vượt 10 giây, phần nhật ký trước khoảng trống hiển thị **Chưa xác nhận kết thúc** sau khi backend hoạt động lại. |
+
+Nhật ký tự làm mới sau khoảng 10 giây. Để kết thúc phần trình bày, mở [sơ đồ kiến trúc](ARCHITECTURE.md) và giải thích vai trò của ESP32, HiveMQ, Spring Boot, MySQL và dashboard trong hai luồng telemetry và RPC.

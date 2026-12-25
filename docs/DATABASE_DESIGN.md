@@ -95,3 +95,9 @@ erDiagram
 12. `farm_configs`: Ngưỡng Hysteresis (`soil_on/off`, `temp_on/off`, `light_on/off`) và giới hạn an toàn tham chiếu.
 13. `device_events`: Nhật ký chuyển trạng thái `DEVICE_ONLINE` / `DEVICE_OFFLINE`. Index `idx_device_events_device_created`.
 14. `audit_logs`: Nhật ký thao tác bảo mật (đăng nhập, gửi lệnh, xác nhận cảnh báo, quản trị người dùng). Index `idx_audit_logs_created`.
+
+## 3. Dữ liệu nhật ký phiên tưới
+
+Backend dựng phiên theo luống khi có truy vấn. Nguồn chính là `telemetry`, gồm trạng thái bơm và hai van, cờ bảo vệ, chế độ, bộ đếm bơm và thời điểm ghi nhận. Bảng `device_events` cung cấp các mốc `DEVICE_OFFLINE` để nhận diện khoảng gián đoạn.
+
+Truy vấn giới hạn theo thiết bị và khoảng tối đa 24 giờ, sử dụng các chỉ mục thời gian hiện có. Các bản ghi telemetry cũ trong khoảng truy vấn có thể xuất hiện ngay trong nhật ký sau khi cập nhật ứng dụng. Tính năng dùng schema Flyway hiện tại. [Quy tắc dựng phiên](ARCHITECTURE.md#7-nhật-ký-phiên-tưới)

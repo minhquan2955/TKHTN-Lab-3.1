@@ -90,7 +90,7 @@
 > Trả lời: Giá trị `0°C` hoặc `0%` mực nước là các số đo hợp lệ về mặt vật lý. Nếu lưu lỗi thành `0`, biểu đồ sẽ bị sụt giả tạo xuống 0 và giá trị `MIN`/`AVG` thống kê sẽ bị sai lệch hoàn toàn. Lưu `NULL` giúp SQL `MIN()`, `MAX()`, `AVG()` tự động bỏ qua bản ghi lỗi và giữ thống kê trung thực.
 
 **Câu 29. Backend xác định thiết bị `OFFLINE` bằng cách nào?**
-> Trả lời: Kết hợp 2 cơ chế: (1) Chủ động qua bản tin LWT trên topic `/status`; (2) Bị động qua `DevicePresenceService.detectOfflineDevices()` chạy mỗi `5s`, đánh dấu `OFFLINE` nếu `lastSeenAt` quá `offlineTimeoutSeconds` (mặc định `15s`, gấp 5 lần chu kỳ Telemetry `3s` của ESP32).
+> Trả lời: Backend nhận LWT trên topic `/status`. Tác vụ `DevicePresenceService.detectOfflineDevices()` cũng chạy mỗi 5 giây để đánh dấu thiết bị `OFFLINE` khi `lastSeenAt` vượt `OFFLINE_TIMEOUT_SECONDS`, mặc định 45 giây theo mẫu triển khai.
 
 **Câu 30. Chống tạo cảnh báo trùng lặp (`alarms`) được thực hiện thế nào?**
 > Trả lời: `AlarmService.raiseOrKeepOpen()` kiểm tra xem thiết bị đã có cảnh báo cùng `alarmType` ở trạng thái `ACTIVE` hoặc `ACKNOWLEDGED` hay chưa. Nếu đã có thì giữ nguyên bản ghi đó thay vì tạo thêm hàng trăm dòng trùng lặp mỗi 3 giây. Khi cảm biến hoặc mực nước phục hồi, `resolveOpen()` tự chuyển cảnh báo sang `RESOLVED`.

@@ -1,22 +1,19 @@
 # BÁO CÁO KIỂM THỬ TỔNG HỢP (TEST REPORT) — SMART FARM IoT
 
-## 1. Tóm tắt Kết quả Kiểm thử Tự động
-1. **Backend (`mvn test -B` trên `maven:3.9.9-eclipse-temurin-21-alpine`, Java 21)**:
-   - `MqttTopicServiceTest`: **PASS**
-   - `TelemetryServiceTest`: **PASS**
-   - `CommandServiceTest`: **PASS**
-   - `AuthAndRbacIntegrationTest` (2 test methods, MockMvc + H2 + Flyway): **PASS**
-   - **Tổng Backend**: `Tests run: 5, Failures: 0, Errors: 0, Skipped: 0` (**BUILD SUCCESS**).
-2. **Frontend (`npx tsc --noEmit`, `eslint`, `vitest run`, `vite build`)**:
-   - TypeScript typecheck: **PASS** (0 lỗi).
-   - ESLint: **PASS** (0 lỗi, 6 cảnh báo `react-hooks/exhaustive-deps`).
-   - Vitest (`src/test/App.test.tsx`): **2/2 PASS**.
-   - Vite Production Build: **PASS** (`dist/index.html`, CSS, JS bundle).
-3. **Live E2E qua HiveMQ thật & Docker Compose (`node scripts/e2e-test.mjs`)**:
-   - **15/15 PASS, 0 FAIL** (xác nhận luồng thật giữa ESP32 protocol simulator ↔ `broker.hivemq.com:1883` ↔ `smartfarm-backend` ↔ `smartfarm-mysql` ↔ STOMP `/ws` ↔ `smartfarm-frontend` Nginx proxy).
+## 1. Kiểm thử bản Vườn rau hai luống
 
-## 2. Bảng đối chiếu 40 Test Case Bắt buộc (TC01 – TC40)
-> Quy ước trung thực: Các test case tương tác mạch vật lý/trình duyệt Wokwi hoặc cần công cụ không có trên máy (`arduino-cli`, Chrome remote debugging) được đánh dấu **NOT RUN** (hoặc ghi rõ được kiểm chứng bằng **Node MQTT Simulator qua HiveMQ thật**).
+| Lệnh | Kết quả | Phạm vi |
+| --- | --- | --- |
+| `mvn test -B` | 6 test đạt | Backend, gồm kiểm thử API với MockMvc, H2 và Flyway cho tưới hai van, khóa cạn nước và phiên gián đoạn |
+| `npm test` | 3 test đạt | Frontend, gồm trạng thái bơm/van theo luống và hiển thị phiên chưa xác nhận kết thúc |
+| `npm run lint` | 0 lỗi, 6 cảnh báo | Các cảnh báo `react-hooks/exhaustive-deps` nằm ở các trang khác |
+| `npm run build` | Thành công | TypeScript và bản build Vite sản xuất |
+
+Kiểm thử đầu cuối của bản Vườn rau hai luống trên Wokwi, HiveMQ và điện thoại chưa được chạy. Dùng [kịch bản demo](DEMO_SCRIPT.md) và [các ca kiểm thử bổ sung](TEST_PLAN.md#3-kiểm-thử-vườn-rau-hai-luống) để xác nhận các bước đó.
+
+## 2. Kết quả của lần kiểm thử nền tảng
+
+Lần kiểm thử nền tảng ghi nhận 15/15 bước của `scripts/e2e-test.mjs` đạt khi dùng client mô phỏng giao thức ESP32 qua broker HiveMQ thật và hệ thống Docker Compose. Bảng TC01–TC40 bên dưới giữ kết quả của lần đó. Dấu **Sim** cho biết ca có dùng client mô phỏng giao thức. [Báo cáo MQTT](MQTT_TEST_REPORT.md)
 
 | Mã TC | Mô tả | Phương thức kiểm chứng | Kết quả |
 |---|---|---|---|
@@ -40,7 +37,7 @@
 | TC18 | Dừng tưới (`stopWater`) | `e2e-test.mjs` qua HiveMQ | **PASS** *(Sim)* |
 | TC19 | Tắt toàn bộ (`allOff`) | `e2e-test.mjs` qua HiveMQ | **PASS** *(Sim)* |
 | TC20 | Bảo vệ mực nước thấp (`waterLocked`) | `e2e-test.mjs` (`REJECTED`) | **PASS** *(Sim)* |
-| TC21 | Bảo vệ bơm chạy quá 60s trên ESP32 thật | Cần chạy mô phỏng Wokwi 60s | **NOT RUN** |
+| TC21 | ESP32 ngắt bơm khi chạm giới hạn 60 giây | Chạy firmware trong Wokwi và duy trì yêu cầu tưới đủ lâu | **NOT RUN** |
 | TC22 | Cảm biến lỗi lưu `NULL` + Alarm Ack | `TelemetryServiceTest` + `e2e-test.mjs` (`temp=null, water=null`) | **PASS** |
 | TC23 | RPC Timeout (`TIMEOUT`, không retry) | `CommandServiceTest` + `e2e-test.mjs` | **PASS** |
 | TC24 | RPC Response sai `deviceId` bị bỏ qua | `CommandServiceTest` + `e2e-test.mjs` | **PASS** |
@@ -61,7 +58,7 @@
 | TC39 | Xuất dữ liệu CSV | `TelemetryServiceTest` + `e2e-test.mjs` | **PASS** |
 | TC40 | Docker Compose khởi động toàn bộ hệ thống | `docker compose ps` (3/3 container `Up (healthy)`) | **PASS** |
 
-## 3. Thống kê theo chuẩn báo cáo
+## 3. Thống kê lần kiểm thử nền tảng
 - **PASS**: 33 test cases (trong đó có các test case MQTT/RPC dùng ESP32 protocol simulator qua HiveMQ thật).
 - **FAIL**: 0.
 - **BLOCKED**: 0 (môi trường dòng lệnh không có `arduino-cli` & Chrome remote debugging nên các test Wokwi UI được phân loại `NOT RUN`).

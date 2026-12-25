@@ -1,236 +1,194 @@
-import { useState } from 'react';
-import { AlertTriangle, Droplets, Power, ShieldCheck, Sprout, StopCircle, Waves } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { AlertTriangle, Droplets, Power, Sprout, StopCircle, Waves } from 'lucide-react';
 import { AxiosError } from 'axios';
 import { commandApi } from '../api/services';
+import { IrrigationHistory } from '../components/IrrigationHistory';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuthStore } from '../store/authStore';
 import { useFarmStore } from '../store/farmStore';
 import { useToastStore } from '../store/toastStore';
-import { formatMetric } from '../utils/format';
+import { COMMAND_METHOD_LABELS, formatDateTime, formatMetric } from '../utils/format';
+
+const ZONE_NAMES = { A: 'Xà lách', B: 'Cải xanh' };
+const card = 'rounded-2xl border p-5';
+const whiteCard = `${card} border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900`;
+const button = 'min-h-11 rounded-lg px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50';
+const outline = `${button} border border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800`;
+const primary = `${button} bg-emerald-700 text-white hover:bg-emerald-800`;
 
 export function IrrigationPage() {
   const canControl = useAuthStore((s) => s.canControl());
   const pushToast = useToastStore((s) => s.push);
-  const { devices, selectedDeviceId, latestByDevice, upsertCommand } = useFarmStore();
-
-  const device = devices.find((d) => d.id === selectedDeviceId);
-  const latest = selectedDeviceId ? latestByDevice[selectedDeviceId] : null;
-  const state = device?.actuatorState;
-
-  const isOnline = device?.status === 'ONLINE';
-  const autoMode = latest?.autoMode ?? state?.autoMode ?? true;
-  const waterValid = latest?.waterValid ?? state?.waterValid ?? false;
-  const waterLocked = latest?.waterLocked ?? state?.waterLocked ?? true;
-  const pumpTimeout = latest?.pumpTimeout ?? state?.pumpTimeout ?? false;
-  const waterLevel = latest?.waterLevel ?? state?.waterLevel ?? null;
-  const pumpOn = latest?.pump ?? state?.pumpState ?? false;
-  const valveAOn = latest?.valveA ?? state?.valveAState ?? false;
-  const valveBOn = latest?.valveB ?? state?.valveBState ?? false;
-  const pumpRuntime = latest?.pumpRuntime ?? state?.pumpRuntime ?? 0;
-
+  const { devices, selectedDeviceId, latestByDevice, wsConnected, upsertCommand } = useFarmStore();
   const [busy, setBusy] = useState(false);
+  const [now, setNow] = useState(Date.now);
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const device = devices.find((item) => item.id === selectedDeviceId);
+  const latest = selectedDeviceId ? latestByDevice[selectedDeviceId] : null;
+  const isOnline = device?.status === 'ONLINE';
+  const current = isOnline && wsConnected && latest && now - Date.parse(latest.recordedAt) <= 10000 ? latest : null;
 
   const blockReasons: string[] = [];
-  if (!isOnline) blockReasons.push('ESP32 đang OFFLINE');
-  if (autoMode) blockReasons.push('Đang ở chế độ AUTO (cần chuyển sang MANUAL để tưới tay)');
-  if (!waterValid) blockReasons.push('Cảm biến mực nước HC-SR04 đang lỗi');
-  if (waterLocked) blockReasons.push('Mực nước bể chứa thấp (<15% hoặc chưa phục hồi >=20%)');
-  if (pumpTimeout) blockReasons.push('Máy bơm bị khóa do chạy quá giới hạn 60 giây');
+  if (!current) {
+    blockReasons.push('Đang chờ dữ liệu mới từ ESP32.');
+  } else {
+    if (current.autoMode) blockReasons.push('Chuyển sang MANUAL để tưới thủ công.');
+    if (!current.waterValid) blockReasons.push('Cảm biến mực nước HC-SR04 đang lỗi.');
+    else if (current.waterLocked) blockReasons.push('Bơm bị khóa do cạn nước. Mực nước cần phục hồi đến 20%.');
+    if (current.pumpTimeout) blockReasons.push('Bơm đang bị khóa do chạm giới hạn 60 giây.');
+  }
+  const canStart = canControl && blockReasons.length === 0 && !busy;
 
-  const canIrrigateManually = canControl && blockReasons.length === 0;
-
-  const sendIrrigationCmd = async (method: string, params: boolean) => {
-    if (!selectedDeviceId) return;
+  async function sendCommand(method: string, params = true) {
+    if (!device) return;
+    const label = COMMAND_METHOD_LABELS[method] ?? method;
     setBusy(true);
     try {
-      const cmd = await commandApi.send(selectedDeviceId, method, params);
-      upsertCommand(cmd);
-      pushToast('info', `Đã gửi lệnh ${method}`, 'Đang chờ phản hồi xác nhận từ ESP32...');
-    } catch (err) {
-      const axiosErr = err as AxiosError<{ message?: string }>;
-      pushToast('error', `Lỗi gửi lệnh ${method}`, axiosErr.response?.data?.message ?? 'Thất bại');
+      const command = await commandApi.send(device.id, method, params);
+      upsertCommand(command);
+      pushToast('info', label, 'Đã gửi lệnh, đang chờ ESP32 xác nhận.');
+    } catch (error) {
+      const request = error as AxiosError<{ message?: string }>;
+      pushToast('error', label, request.response?.data?.message ?? 'Gửi lệnh thất bại.');
     } finally {
       setBusy(false);
     }
-  };
+  }
+
+  if (!device) {
+    return (
+      <div className="space-y-3">
+        <h1 className="text-2xl font-bold">Vườn rau hai luống</h1>
+        <p className="text-sm text-slate-500 dark:text-slate-400">Chọn một thiết bị để xem trạng thái tưới.</p>
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-5">
+      <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Quản lý Tưới tiêu Thông minh</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Sơ đồ thủy lực thực tế: Bể chứa → Máy bơm (GPIO 26) → Van A (GPIO 27) & Van B (GPIO 25)
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Vườn rau hai luống</h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{device.farmName} · {device.deviceName}</p>
         </div>
-        <div className="flex items-center gap-2">
-          <StatusBadge variant={autoMode ? 'info' : 'warning'} label={autoMode ? 'Chế độ AUTO' : 'Chế độ MANUAL'} />
-          {canControl && isOnline && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => sendIrrigationCmd('setAutoMode', !autoMode)}
-              className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-            >
-              {autoMode ? 'Chuyển MANUAL' : 'Chuyển AUTO'}
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusBadge
+            variant={current ? (current.autoMode ? 'info' : 'warning') : 'neutral'}
+            label={current ? (current.autoMode ? 'AUTO' : 'MANUAL') : 'Chờ dữ liệu'}
+          />
+          {canControl && current && (
+            <button type="button" className={outline} disabled={busy} onClick={() => void sendCommand('setAutoMode', !current.autoMode)}>
+              Chuyển sang {current.autoMode ? 'MANUAL' : 'AUTO'}
             </button>
           )}
         </div>
-      </div>
+      </header>
 
       <OfflineBanner device={device} />
-
-      {blockReasons.length > 0 && (
-        <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/40">
-          <div className="flex items-start gap-3">
-            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
-            <div>
-              <h3 className="text-sm font-semibold text-amber-900 dark:text-amber-200">
-                Lý do chưa thể kích hoạt tưới thủ công:
-              </h3>
-              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs text-amber-800 dark:text-amber-300">
-                {blockReasons.map((r) => (
-                  <li key={r}>{r}</li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </div>
+      {!current && latest && isOnline && (
+        <p className="text-sm text-slate-500 dark:text-slate-400">Mẫu telemetry gần nhất lúc {formatDateTime(latest.recordedAt)}.</p>
       )}
 
-      {/* Farm Hydraulic Topology */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-4">
-        {/* Water Tank */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-semibold text-slate-900 dark:text-white">Bể chứa nước</span>
-            <Waves className="h-5 w-5 text-sky-500" />
-          </div>
-          <div className="mt-4">
-            <div className="h-28 w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800">
-              <div
-                className={`flex h-full items-end transition-all duration-500`}
-              >
-                <div
-                  style={{ height: `${Math.max(0, Math.min(100, waterLevel ?? 0))}%` }}
-                  className={`w-full transition-all duration-500 ${
-                    waterLocked ? 'bg-rose-500/80' : 'bg-sky-500/80'
-                  }`}
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <section className={`${card} border-sky-200 bg-sky-50 dark:border-sky-950 dark:bg-sky-950/30 md:col-span-2 xl:col-span-1 xl:col-start-2 xl:row-start-1`}>
+          <h2 className="text-base font-semibold">Bể nước và bơm dùng chung</h2>
+          <dl className="mt-4 space-y-3 text-sm">
+            <div className="flex items-center justify-between gap-3">
+              <dt className="flex items-center gap-2"><Waves aria-hidden="true" className="h-4 w-4 text-sky-600 dark:text-sky-400" /> Mực nước</dt>
+              <dd className="font-semibold tabular-nums">{formatMetric(current?.waterValid ? current.waterLevel : null, '%', 0)}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="flex items-center gap-2"><Power aria-hidden="true" className="h-4 w-4 text-sky-600 dark:text-sky-400" /> Máy bơm</dt>
+              <dd>
+                <StatusBadge variant={current?.pump ? 'success' : 'neutral'}
+                  label={current ? (current.pump ? 'Đang chạy' : 'Đã dừng') : 'Chưa rõ'} />
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt>Thời gian chạy</dt>
+              <dd className="font-semibold tabular-nums">{current ? `${current.pumpRuntime} / 60 giây` : '—'}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt>Bảo vệ bơm</dt>
+              <dd>
+                <StatusBadge
+                  variant={current ? (current.waterLocked || !current.waterValid || current.pumpTimeout ? 'danger' : 'success') : 'neutral'}
+                  label={current ? (current.waterLocked || !current.waterValid || current.pumpTimeout ? 'Đang khóa' : 'Sẵn sàng') : 'Chưa rõ'}
                 />
+              </dd>
+            </div>
+          </dl>
+          <p className="mt-4 border-t border-sky-200 pt-3 text-xs text-slate-600 dark:border-sky-900 dark:text-slate-300">
+            Khóa khi mực nước dưới 15%, mở lại từ 20%. ESP32 đợi van mở 500 ms trước khi bật bơm.
+          </p>
+        </section>
+
+        {(['A', 'B'] as const).map((zone) => {
+          const moisture = zone === 'A' ? current?.soilA : current?.soilB;
+          const valveOpen = zone === 'A' ? current?.valveA : current?.valveB;
+          const watering = current?.pump && valveOpen;
+          return (
+            <section
+              key={zone}
+              className={`${whiteCard} flex flex-col ${zone === 'A' ? 'xl:col-start-1' : 'xl:col-start-3'} xl:row-start-1`}
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <h2 className="flex items-center gap-2 text-base font-semibold">
+                  <Sprout aria-hidden="true" className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+                  Luống {zone} · {ZONE_NAMES[zone]}
+                </h2>
+                <StatusBadge variant={watering ? 'success' : valveOpen ? 'info' : 'neutral'}
+                  label={watering ? 'Đang tưới' : valveOpen ? 'Van mở, bơm dừng' : current ? 'Chưa tưới' : 'Chưa rõ'} />
               </div>
-            </div>
-            <div className="mt-3 flex items-center justify-between text-sm">
-              <span className="text-slate-500">Mực nước:</span>
-              <span className="font-bold text-slate-900 dark:text-white">{formatMetric(waterLevel, '%', 0)}</span>
-            </div>
-            <p className="mt-1 text-xs text-slate-500">
-              Ngưỡng khóa: &lt;15% • Mở lại: &ge;20%
-            </p>
-          </div>
-        </div>
-
-        {/* Pump & Protection */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-semibold text-slate-900 dark:text-white">Máy bơm & Bảo vệ</span>
-            <Power className={`h-5 w-5 ${pumpOn ? 'text-emerald-600' : 'text-slate-400'}`} />
-          </div>
-          <div className="mt-4 space-y-3 text-sm">
-            <div className="flex items-center justify-between">
-              <span className="text-slate-500">Trạng thái bơm:</span>
-              <StatusBadge variant={pumpOn ? 'success' : 'neutral'} label={pumpOn ? 'ĐANG BƠM' : 'ĐANG DỪNG'} pulse={pumpOn} />
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-500">Thời gian chạy:</span>
-              <span className="font-bold">{pumpRuntime}s / 60s</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-500">Khóa cạn nước:</span>
-              <StatusBadge variant={waterLocked ? 'danger' : 'success'} label={waterLocked ? 'ĐÃ KHÓA' : 'AN TOÀN'} />
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-500">Quá giờ bơm (60s):</span>
-              <StatusBadge variant={pumpTimeout ? 'danger' : 'success'} label={pumpTimeout ? 'TIMEOUT' : 'BÌNH THƯỜNG'} />
-            </div>
-            <div className="flex items-center gap-1.5 pt-1 text-xs text-slate-400">
-              <ShieldCheck className="h-4 w-4 text-emerald-500" />
-              <span>Trễ mở van 500ms trước khi chạy bơm</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Zone A */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-semibold text-slate-900 dark:text-white">Khu vực A</span>
-            <Sprout className="h-5 w-5 text-emerald-600" />
-          </div>
-          <p className="mt-4 text-3xl font-bold text-slate-900 dark:text-white">
-            {formatMetric(latest?.soilA ?? state?.soilA, '%', 0)}
-          </p>
-          <p className="text-xs text-slate-500">Độ ẩm đất hiện tại (Ngưỡng: {latest?.soilOn ?? 30}% – {latest?.soilOff ?? 60}%)</p>
-          <div className="mt-4 flex items-center justify-between">
-            <span className="text-sm text-slate-500">Van điện từ A:</span>
-            <StatusBadge variant={valveAOn ? 'success' : 'neutral'} label={valveAOn ? 'ĐANG MỞ' : 'ĐANG ĐÓNG'} />
-          </div>
-          <button
-            type="button"
-            disabled={!canIrrigateManually || busy}
-            onClick={() => sendIrrigationCmd('irrigateA', true)}
-            className="mt-4 w-full rounded-xl bg-emerald-600 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Tưới Khu vực A
-          </button>
-        </div>
-
-        {/* Zone B */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-semibold text-slate-900 dark:text-white">Khu vực B</span>
-            <Sprout className="h-5 w-5 text-sky-600" />
-          </div>
-          <p className="mt-4 text-3xl font-bold text-slate-900 dark:text-white">
-            {formatMetric(latest?.soilB ?? state?.soilB, '%', 0)}
-          </p>
-          <p className="text-xs text-slate-500">Độ ẩm đất hiện tại (Ngưỡng: {latest?.soilOn ?? 30}% – {latest?.soilOff ?? 60}%)</p>
-          <div className="mt-4 flex items-center justify-between">
-            <span className="text-sm text-slate-500">Van điện từ B:</span>
-            <StatusBadge variant={valveBOn ? 'success' : 'neutral'} label={valveBOn ? 'ĐANG MỞ' : 'ĐANG ĐÓNG'} />
-          </div>
-          <button
-            type="button"
-            disabled={!canIrrigateManually || busy}
-            onClick={() => sendIrrigationCmd('irrigateB', true)}
-            className="mt-4 w-full rounded-xl bg-sky-600 py-2 text-sm font-semibold text-white hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Tưới Khu vực B
-          </button>
-        </div>
+              <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">Độ ẩm đất</p>
+              <p className="mt-1 text-3xl font-bold tabular-nums">{formatMetric(moisture, '%', 0)}</p>
+              <div aria-hidden="true" className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                {moisture != null && <div className="h-full rounded-full bg-emerald-600" style={{ width: `${moisture}%` }} />}
+              </div>
+              <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                Bật tưới {formatMetric(current?.soilOn, '%', 0)} · Dừng tưới {formatMetric(current?.soilOff, '%', 0)}
+              </p>
+              <div className="mt-4 flex items-center justify-between border-t border-slate-100 py-3 text-sm dark:border-slate-800">
+                <span>Van {zone}</span>
+                <StatusBadge variant={valveOpen ? 'info' : 'neutral'} label={current ? (valveOpen ? 'Mở' : 'Đóng') : 'Chưa rõ'} />
+              </div>
+              {canControl && (
+                <button type="button" className={`${primary} mt-auto w-full`} disabled={!canStart} onClick={() => void sendCommand(`irrigate${zone}`)}>
+                  Tưới luống {zone}
+                </button>
+              )}
+            </section>
+          );
+        })}
       </div>
 
-      {/* Combined Actions */}
-      <div className="flex flex-wrap gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-        <button
-          type="button"
-          disabled={!canIrrigateManually || busy}
-          onClick={() => sendIrrigationCmd('irrigateBoth', true)}
-          className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <Droplets className="h-4 w-4" />
-          Tưới đồng thời Khu A & B
-        </button>
+      {canControl && (
+        <section aria-label="Điều khiển tưới" className={`${whiteCard} flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between`}>
+          {blockReasons.length > 0 && (
+            <div className="flex items-start gap-2 text-sm text-amber-800 dark:text-amber-300">
+              <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+              <ul>{blockReasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>
+            </div>
+          )}
+          <div className="flex w-full flex-col gap-2 sm:ml-auto sm:w-auto sm:flex-row">
+            <button type="button" className={`${outline} inline-flex items-center justify-center gap-2`} disabled={!canStart} onClick={() => void sendCommand('irrigateBoth')}>
+              <Droplets aria-hidden="true" className="h-4 w-4" /> Tưới cả hai luống
+            </button>
+            <button type="button" className={`${button} inline-flex items-center justify-center gap-2 bg-rose-700 text-white hover:bg-rose-800`}
+              disabled={!isOnline || busy} onClick={() => void sendCommand('stopWater')}>
+              <StopCircle aria-hidden="true" className="h-4 w-4" /> Dừng tưới ngay
+            </button>
+          </div>
+        </section>
+      )}
 
-        <button
-          type="button"
-          disabled={!canControl || !isOnline || busy}
-          onClick={() => sendIrrigationCmd('stopWater', true)}
-          className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <StopCircle className="h-4 w-4" />
-          Dừng tưới ngay lập tức
-        </button>
-      </div>
+      <IrrigationHistory key={device.id} deviceId={device.id} zoneNames={ZONE_NAMES} />
     </div>
   );
 }

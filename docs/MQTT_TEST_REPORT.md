@@ -1,5 +1,7 @@
 # BÁO CÁO KIỂM THỬ GIAO THỨC MQTT — SMART FARM IoT
 
+Tài liệu lưu lần kiểm thử nền tảng bằng client mô phỏng giao thức ESP32 qua broker HiveMQ thật. Xem [báo cáo kiểm thử tổng hợp](TEST_REPORT.md) để biết trạng thái kiểm thử của bản Vườn rau hai luống và các ca Wokwi cần chạy.
+
 - **Broker thực tế**: `tcp://broker.hivemq.com:1883` (HiveMQ Public Broker, MQTT 3.1.1)
 - **Namespace kiểm thử**: `sf-lab31-9f4k2m`
 - **Device Code**: `esp32-farm-01`
@@ -20,5 +22,5 @@
 | RPC Điều khiển & Ngưỡng | `.../rpc/request/{id}` (`retained=false`) → `rpc/response/{id}` | `setAutoMode`, `setFan`, `setLamp`, `setMist`, `setValveA`, `setPump`, `irrigateA/B/Both`, `stopWater`, `allOff`, `setSoilOn` → `SUCCESS` | **PASS** |
 | Từ chối do khóa mực nước | `waterLocked: true` + `irrigateA` | Simulator trả `success:false`, Backend lưu `REJECTED` | **PASS** |
 | Chống giả mạo `deviceCode` | `.../other-device-99/rpc/response/{id}` | Backend bỏ qua phản hồi sai thiết bị, chờ phản hồi thật | **PASS** |
-| RPC Timeout | Không gửi `rpc/response` | Sau `10s` Backend chuyển lệnh sang `TIMEOUT`, không auto-retry | **PASS** |
+| RPC Timeout | Không gửi `rpc/response` | Backend chuyển lệnh sang `TIMEOUT` khi quá hạn, không auto-retry | **PASS** |
 | Kiểm tra Topic sai Namespace | `MqttTopicServiceTest` | `smartfarm/wrong-ns/...` và `v1/devices/me/...` bị từ chối | **PASS** |

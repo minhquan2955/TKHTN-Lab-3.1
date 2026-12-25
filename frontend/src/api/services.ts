@@ -11,6 +11,7 @@ import type {
   DeviceResponse,
   FarmConfigResponse,
   FarmResponse,
+  IrrigationSessionResponse,
   PageResponse,
   SystemHealthResponse,
   TelemetryResponse,
@@ -55,6 +56,13 @@ export const deviceApi = {
 };
 
 export const telemetryApi = {
+  getIrrigationSessions: (deviceId: number, hours: number, signal?: AbortSignal) =>
+    axiosClient
+      .get<IrrigationSessionResponse[]>(`/devices/${deviceId}/telemetry/irrigation-sessions`, {
+        params: { hours },
+        signal,
+      })
+      .then((r) => r.data),
   getLatest: (deviceId: number) =>
     axiosClient.get<TelemetryResponse>(`/devices/${deviceId}/telemetry/latest`).then((r) => r.data || null),
   getHistory: (deviceId: number, from?: string, to?: string, page = 0, size = 100) =>

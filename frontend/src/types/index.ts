@@ -147,6 +147,16 @@ export interface TelemetryStatisticsResponse {
   maxPumpRuntime: number | null;
 }
 
+export interface IrrigationSessionResponse {
+  firstSampleId: number;
+  zone: 'A' | 'B';
+  autoModeAtStart: boolean;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  stoppedAt: string | null;
+  outcome: 'RUNNING' | 'STOPPED' | 'LOW_WATER' | 'WATER_SENSOR_ERROR' | 'PUMP_TIMEOUT' | 'UNCONFIRMED';
+}
+
 export type CommandStatus = 'PENDING' | 'SENT' | 'SUCCESS' | 'REJECTED' | 'FAILED' | 'TIMEOUT';
 
 export interface CommandResponse {

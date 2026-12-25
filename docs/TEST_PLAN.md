@@ -47,3 +47,13 @@
 - **TC38**: Truy vấn lịch sử & thống kê Min/Max/Avg
 - **TC39**: Xuất dữ liệu CSV
 - **TC40**: Docker Compose khởi động toàn bộ 3 container healthy
+
+## 3. Kiểm thử vườn rau hai luống
+
+| Ca | Thiết lập và thao tác | Kết quả mong đợi | Cách kiểm tra |
+| --- | --- | --- | --- |
+| TC41 | Mở van A trong khi bơm dừng, sau đó quan sát mẫu có bơm hoạt động | Chỉ luống A chuyển sang **Đang tưới** khi cả van A và bơm bật | Vitest và Wokwi |
+| TC42 | Hai van mở khi bơm chạy. Sau đó ESP32 dừng bơm và báo `waterLocked` | Có phiên riêng cho A và B. API trả `LOW_WATER` khi mẫu dừng có cờ khóa nước hợp lệ | MockMvc/H2 và Wokwi |
+| TC43 | Để thiếu mẫu quá 10 giây giữa phiên, rồi kết nối lại và tải nhật ký | Phiên trước khoảng trống có `outcome=UNCONFIRMED`, `stoppedAt=null` | MockMvc/H2 và Wokwi |
+| TC44 | Mở trang tưới trên điện thoại cùng LAN, chọn MANUAL, tưới luống B rồi dừng | Nút thao tác dùng được trên màn hình hẹp. Nhật ký ghi phiên MANUAL và trạng thái dừng | Điện thoại và Wokwi |
+| TC45 | Tải lại nhật ký sau khi đã có telemetry lưu, thử các bộ lọc 1, 6 và 24 giờ | Kết quả vẫn dựa vào lịch sử thiết bị đã lưu và tối đa 50 phiên trong khoảng đã chọn | Dashboard và API |

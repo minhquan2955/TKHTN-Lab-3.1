@@ -5,16 +5,16 @@
 - **Phiên bản giao thức**: MQTT `3.1.1`
 - **Namespace dự án**: `sf-lab31-9f4k2m` (đồng bộ giữa `firmware/mqtt_config.h` và `.env`)
 - **Device ID mặc định**: `esp32-farm-01`
-- **Tùy chọn nâng cấp Production**: HiveMQ Cloud TLS (`ssl://...:8883`) kèm `MQTT_USERNAME` và `MQTT_PASSWORD`.
+- **Phạm vi kết nối hiện tại**: Firmware dùng TCP cho mô phỏng. Các yêu cầu nếu chuyển sang broker riêng nằm trong [tài liệu bảo mật](SECURITY.md).
 
 ## 2. Cấu trúc Topic
 | Hướng | Topic | QoS | Retained | Mục đích |
 |---|---|---|---|---|
-| ESP32 → Backend | `smartfarm/{ns}/{deviceId}/telemetry` | 1 | `false` | Dữ liệu cảm biến & trạng thái 6 relay |
-| Backend → ESP32 | `smartfarm/{ns}/{deviceId}/rpc/request/{requestId}` | 1 | **`false`** | Lệnh điều khiển từ xa (tuyệt đối không retain) |
-| ESP32 → Backend | `smartfarm/{ns}/{deviceId}/rpc/response/{requestId}` | 1 | `false` | Phản hồi kết quả thực thi RPC |
-| ESP32 → Backend | `smartfarm/{ns}/{deviceId}/status` | 1 | `true` | Trạng thái `online: true` và Last Will (`online: false`) |
-| ESP32 → Backend | `smartfarm/{ns}/{deviceId}/alarm` | 1 | `false` | Sự kiện chuyển đổi trạng thái cảnh báo |
+| ESP32 → Backend | `smartfarm/{ns}/{deviceId}/telemetry` | 0 | `false` | Dữ liệu cảm biến và trạng thái 6 relay |
+| Backend → ESP32 | `smartfarm/{ns}/{deviceId}/rpc/request/{requestId}` | 1 mặc định | **`false`** | Lệnh điều khiển từ xa |
+| ESP32 → Backend | `smartfarm/{ns}/{deviceId}/rpc/response/{requestId}` | 0 | `false` | Phản hồi kết quả thực thi RPC |
+| ESP32 → Backend | `smartfarm/{ns}/{deviceId}/status` | 0 khi online, 1 cho Last Will | `true` | Trạng thái `online: true` và Last Will (`online: false`) |
+| ESP32 → Backend | `smartfarm/{ns}/{deviceId}/alarm` | 0 | `false` | Sự kiện chuyển đổi trạng thái cảnh báo |
 
 - ESP32 Subscribe: `smartfarm/sf-lab31-9f4k2m/esp32-farm-01/rpc/request/+`
 - Backend Subscribe:
@@ -96,7 +96,7 @@ Danh sách `method` được hỗ trợ đồng bộ giữa Firmware và Backend
 ```
 
 ## 5. Vòng đời trạng thái Lệnh RPC
-`PENDING` (khởi tạo DB) → `SENT` (publish MQTT thành công, chưa coi là thành công) → `SUCCESS` (ESP32 trả `success:true`) hoặc `REJECTED` (ESP32 trả `success:false`) hoặc `FAILED` (lỗi publish MQTT) hoặc `TIMEOUT` (quá hạn 10s, không tự động retry).
+Backend tạo lệnh ở trạng thái `PENDING`, rồi chuyển sang `SENT` khi publish thành công hoặc `FAILED` khi publish lỗi. Phản hồi phải khớp cả request ID và thiết bị để chuyển lệnh sang `SUCCESS` hoặc `REJECTED`. Lệnh hết hạn chuyển sang `TIMEOUT` theo `COMMAND_TIMEOUT_SECONDS` (25 giây theo mẫu triển khai). Lệnh đã hết hạn cần thao tác mới từ người dùng nếu muốn gửi lại.
 
 ## 6. Cảnh báo bảo mật HiveMQ Public
 HiveMQ Public (`broker.hivemq.com:1883`) không có mã hóa TLS và không xác thực người dùng. Namespace `sf-lab31-9f4k2m` chỉ giúp tránh đụng độ dữ liệu với sinh viên khác trong bài Lab, hoàn toàn không phải cơ chế bảo mật. Không sử dụng broker công cộng cho nông trại thực tế.

@@ -96,7 +96,17 @@ sequenceDiagram
     BE-->>UI: STOMP /topic/commands/{id} -> Cập nhật UI & Toast
 ```
 
-## 7. Biểu đồ Tuần tự Xác thực & Refresh Token (Authentication Sequence)
+## 7. Nhật ký phiên tưới
+
+Trang `/irrigation` dùng hai luồng dữ liệu. Trạng thái hiện tại của bể nước, bơm và van dùng telemetry qua STOMP. Nhật ký lấy từ endpoint REST và được dựng lại từ MySQL khi truy vấn.
+
+1. Backend kiểm tra người dùng có quyền truy cập thiết bị, rồi đọc trạng thái bơm, van và các cờ bảo vệ từ bảng `telemetry` theo thứ tự thời gian và ID bản ghi.
+2. Một phiên của luống A hoặc B bắt đầu ở mẫu đầu tiên có bơm chạy và van tương ứng mở. Mẫu liên tiếp cho thấy luống ngừng tưới kết thúc phiên. Nếu mẫu dừng có cờ khóa nước hoặc giới hạn bơm, backend gắn kết quả tương ứng.
+3. Khoảng trống giữa các mẫu vượt 10 giây, sự kiện thiết bị offline hoặc bộ đếm thời gian chạy bơm giảm khi vẫn thấy trạng thái tưới có thể đánh dấu phiên trước đó là `UNCONFIRMED`. Backend giữ mẫu cuối quan sát được khi thiếu thời điểm dừng.
+
+Nhật ký chỉ phản ánh các mẫu đã lưu. Để kiểm tra vòng đời một lệnh điều khiển, tra `requestId` trong lịch sử RPC. [Hợp đồng API](API_SPECIFICATION.md#nhật-ký-phiên-tưới)
+
+## 8. Biểu đồ Tuần tự Xác thực & Refresh Token (Authentication Sequence)
 ```mermaid
 sequenceDiagram
     participant U as User (Browser)

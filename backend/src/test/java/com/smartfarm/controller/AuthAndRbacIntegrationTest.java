@@ -6,9 +6,12 @@ import com.smartfarm.dto.CreateUserRequest;
 import com.smartfarm.dto.FarmRequest;
 import com.smartfarm.dto.LoginRequest;
 import com.smartfarm.dto.RefreshTokenRequest;
+import com.smartfarm.entity.Device;
 import com.smartfarm.entity.DeviceStatus;
+import com.smartfarm.entity.Telemetry;
 import com.smartfarm.mqtt.MqttPublisher;
 import com.smartfarm.repository.DeviceRepository;
+import com.smartfarm.repository.TelemetryRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -19,6 +22,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.List;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -35,6 +39,7 @@ class AuthAndRbacIntegrationTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private DeviceRepository deviceRepository;
+    @Autowired private TelemetryRepository telemetryRepository;
     @MockitoBean private MqttPublisher mqttPublisher;
 
     private String loginAndGetAccessToken(String username, String password) throws Exception {
@@ -47,6 +52,59 @@ class AuthAndRbacIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         JsonNode node = objectMapper.readTree(resp);
         return node.get("accessToken").asText();
+    }
+
+    @Test
+    void irrigationHistoryUsesBothValvesAndKeepsInterruptedSessionsUnconfirmed() throws Exception {
+        String token = loginAndGetAccessToken("admin", "TestAdminPassword123!");
+        Device device = deviceRepository.findByDeviceCode("esp32-farm-01").orElseThrow();
+        Instant now = Instant.now();
+        device.setStatus(DeviceStatus.ONLINE);
+        device.setLastSeenAt(now);
+        deviceRepository.save(device);
+
+        Telemetry lowWaterStop = irrigationSample(device, now.minusSeconds(44), false, false, 0, true);
+        lowWaterStop.setWaterLocked(true);
+        telemetryRepository.saveAll(List.of(
+                irrigationSample(device, now.minusSeconds(50), true, false, 1, true),
+                irrigationSample(device, now.minusSeconds(47), true, true, 4, true),
+                lowWaterStop,
+                irrigationSample(device, now.minusSeconds(27), false, true, 2, false),
+                irrigationSample(device, now.minusSeconds(2), true, false, 1, true)
+        ));
+
+        String path = "/api/v1/devices/" + device.getId() + "/telemetry/irrigation-sessions";
+        mockMvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(path).header("Authorization", "Bearer " + token).param("hours", "25"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get(path).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(4))
+                .andExpect(jsonPath("$[0].zone").value("A"))
+                .andExpect(jsonPath("$[0].outcome").value("RUNNING"))
+                .andExpect(jsonPath("$[1].zone").value("B"))
+                .andExpect(jsonPath("$[1].autoModeAtStart").value(false))
+                .andExpect(jsonPath("$[1].outcome").value("UNCONFIRMED"))
+                .andExpect(jsonPath("$[1].stoppedAt").isEmpty())
+                .andExpect(jsonPath("$[2].zone").value("B"))
+                .andExpect(jsonPath("$[2].outcome").value("LOW_WATER"))
+                .andExpect(jsonPath("$[3].zone").value("A"))
+                .andExpect(jsonPath("$[3].outcome").value("LOW_WATER"))
+                .andExpect(jsonPath("$[3].stoppedAt").isNotEmpty());
+    }
+
+    private Telemetry irrigationSample(Device device, Instant recordedAt, boolean valveA, boolean valveB,
+                                      int pumpRuntime, boolean autoMode) {
+        Telemetry sample = new Telemetry();
+        sample.setDevice(device);
+        sample.setRecordedAt(recordedAt);
+        sample.setPumpState(valveA || valveB);
+        sample.setValveAState(valveA);
+        sample.setValveBState(valveB);
+        sample.setPumpRuntime(pumpRuntime);
+        sample.setAutoMode(autoMode);
+        sample.setWaterValid(true);
+        return sample;
     }
 
     @Test

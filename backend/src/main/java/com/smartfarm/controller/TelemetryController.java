@@ -1,7 +1,9 @@
 package com.smartfarm.controller;
 
+import com.smartfarm.dto.IrrigationSessionResponse;
 import com.smartfarm.dto.TelemetryResponse;
 import com.smartfarm.dto.TelemetryStatisticsResponse;
+import com.smartfarm.service.IrrigationHistoryService;
 import com.smartfarm.service.TelemetryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -14,15 +16,18 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Instant;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/devices/{id}/telemetry")
 @Tag(name = "Telemetry", description = "Truy vấn dữ liệu cảm biến realtime, lịch sử, thống kê và xuất CSV")
 public class TelemetryController {
     private final TelemetryService telemetryService;
+    private final IrrigationHistoryService irrigationHistoryService;
 
-    public TelemetryController(TelemetryService telemetryService) {
+    public TelemetryController(TelemetryService telemetryService, IrrigationHistoryService irrigationHistoryService) {
         this.telemetryService = telemetryService;
+        this.irrigationHistoryService = irrigationHistoryService;
     }
 
     @GetMapping("/latest")
@@ -42,6 +47,14 @@ public class TelemetryController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size) {
         return ResponseEntity.ok(telemetryService.getHistory(id, from, to, PageRequest.of(page, Math.min(size, 500))));
+    }
+
+    @GetMapping("/irrigation-sessions")
+    @Operation(summary = "Nhật ký phiên tưới theo luống từ telemetry ESP32")
+    public List<IrrigationSessionResponse> irrigationSessions(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "1") int hours) {
+        return irrigationHistoryService.getSessions(id, hours);
     }
 
     @GetMapping("/statistics")

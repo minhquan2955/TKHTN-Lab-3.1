@@ -17,4 +17,4 @@
 ## 2. Hạn chế bảo mật của môi trường mô phỏng (HiveMQ Public)
 - `broker.hivemq.com:1883` là **public broker không có TLS và không yêu cầu username/password**.
 - Bất kỳ ai biết topic đều có thể quan sát hoặc gửi gói tin tới namespace `sf-lab31-9f4k2m`.
-- Do đó, **tuyệt đối không sử dụng HiveMQ Public cho thiết bị phần cứng thực tế hay dữ liệu sản xuất nhạy cảm**. Khi triển khai thực tế, cần chuyển sang HiveMQ Cloud (TLS port `8883` + ACL username/password) bằng cách cập nhật biến môi trường `MQTT_BROKER_URL`, `MQTT_USERNAME`, `MQTT_PASSWORD` và bật `#define MQTT_USE_AUTH 1` trong `firmware/mqtt_config.h`.
+- Phạm vi của broker công cộng trong dự án là mô phỏng Lab. Triển khai thực tế cần broker có xác thực, quyền theo topic và TLS ở cả hai đầu. Firmware hiện dùng `WiFiClient` qua TCP. `MQTT_USE_AUTH` chỉ bổ sung thông tin đăng nhập, vì kết nối TLS cần thay đổi phần kết nối của firmware.

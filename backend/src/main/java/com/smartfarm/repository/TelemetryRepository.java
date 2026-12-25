@@ -20,6 +20,31 @@ public interface TelemetryRepository extends JpaRepository<Telemetry, Long> {
     List<Telemetry> findByDeviceIdAndRecordedAtBetweenOrderByRecordedAtAsc(
             Long deviceId, Instant from, Instant to);
 
+    interface IrrigationSample {
+        long getId();
+        Instant getRecordedAt();
+        boolean getPump();
+        boolean getValveA();
+        boolean getValveB();
+        boolean getAutoMode();
+        boolean getWaterLocked();
+        boolean getWaterValid();
+        boolean getPumpTimeout();
+        int getPumpRuntime();
+    }
+
+    @Query("""
+            SELECT t.id AS id, t.recordedAt AS recordedAt, t.pumpState AS pump,
+                   t.valveAState AS valveA, t.valveBState AS valveB, t.autoMode AS autoMode,
+                   t.waterLocked AS waterLocked, t.waterValid AS waterValid,
+                   t.pumpTimeout AS pumpTimeout, t.pumpRuntime AS pumpRuntime
+            FROM Telemetry t WHERE t.device.id = :deviceId AND t.recordedAt BETWEEN :from AND :to
+            ORDER BY t.recordedAt, t.id
+            """)
+    List<IrrigationSample> findIrrigationSamples(@Param("deviceId") Long deviceId,
+                                                 @Param("from") Instant from,
+                                                 @Param("to") Instant to);
+
     @Query("SELECT COUNT(t), " +
            "MIN(t.temperature), MAX(t.temperature), AVG(t.temperature), " +
            "MIN(t.humidity), MAX(t.humidity), AVG(t.humidity), " +

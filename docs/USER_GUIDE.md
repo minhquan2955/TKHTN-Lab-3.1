@@ -1,19 +1,39 @@
-# HƯỚNG DẪN SỬ DỤNG GIAO DIỆN WEB — SMART FARM IoT
+# Sử dụng dashboard Smart Farm
 
-## 1. Đăng nhập (`/login`)
-- Nhập tên đăng nhập và mật khẩu được cấp (tài khoản Admin khởi tạo từ `.env`).
-- Hệ thống hỗ trợ tự động làm mới phiên (Refresh Token Rotation) và chuyển đổi giao diện Sáng/Tối ở góc phải thanh tiêu đề.
+Đăng nhập tại [dashboard](http://localhost:3080) bằng tài khoản được cấp. Chọn ESP32 trên thanh đầu trang để xem dữ liệu và thao tác với đúng thiết bị. Nếu truy cập bằng điện thoại, dùng địa chỉ LAN của máy chạy Docker. [Hướng dẫn triển khai](DEPLOYMENT.md#truy-cập-bằng-điện-thoại)
 
-## 2. Các trang chức năng chính (13 trang)
-1. **`/dashboard` (Tổng quan)**: Xem 7 thông số cảm biến thực tế từ ESP32, trạng thái Backend/HiveMQ/WebSocket/ESP32, chế độ AUTO/MANUAL, trạng thái 6 Relay, biểu đồ nhiệt độ & độ ẩm đất, cảnh báo mới nhất và lịch sử RPC gần nhất.
-2. **`/monitoring` (Giám sát cảm biến)**: Theo dõi trạng thái hợp lệ cảm biến (`dhtValid`, `waterValid`), cường độ sóng Wi-Fi (`RSSI`) và biểu đồ tổng hợp 30 mẫu gần nhất.
-3. **`/control` (Điều khiển thiết bị)**: Chuyển đổi `AUTO` ↔ `MANUAL`, điều khiển từng thiết bị (Bơm, Van A, Van B, Quạt, Đèn, Phun sương), hoặc thao tác khẩn cấp (`Tắt toàn bộ`, `Dừng tưới`, `Reset cảnh báo phần cứng`, `Tắt còi Buzzer`). Mọi nút đều hiển thị trạng thái chờ RPC và chỉ xác nhận thành công khi ESP32 phản hồi.
-4. **`/irrigation` (Quản lý tưới tiêu)**: Quan sát sơ đồ bể nước (mực nước %, khóa `<15%`), thời gian bơm chạy (`0–60s`), độ ẩm đất Khu A/B, kích hoạt tưới từng khu hoặc đồng thời. Hệ thống hiển thị rõ lý do nếu tưới bị khóa.
-5. **`/automation` (Điều khiển tự động)**: Cấu hình các cặp ngưỡng Hysteresis (`soilOn < soilOff`, `tempOff < tempOn <= 60`, `lightOn < lightOff`) và gửi đồng bộ xuống ESP32 qua HiveMQ. Các giới hạn bảo vệ máy bơm được hiển thị dạng chỉ đọc.
-6. **`/analytics` (Phân tích dữ liệu)**: Lọc dữ liệu lịch sử theo `1h`, `24h`, `7 ngày`, `30 ngày` hoặc khoảng tùy chọn; xem bảng `Min / TB / Max` và tải xuống file `CSV`.
-7. **`/alarms` (Cảnh báo)**: Lọc theo trạng thái (`ACTIVE`, `ACKNOWLEDGED`, `RESOLVED`) và mức độ; phân biệt nút **Xác nhận đã đọc** (trên Web) với **Reset cảnh báo phần cứng** (gửi RPC xuống ESP32).
-8. **`/devices` (Quản lý thiết bị)**: Xem danh sách node ESP32, topic MQTT, sự kiện Online/Offline (ADMIN có thể thêm/xóa thiết bị).
-9. **`/farms` (Quản lý nông trại)**: Xem và quản trị các nông trại (ADMIN).
-10. **`/history` (Nhật ký điều khiển)**: Tra cứu lịch sử toàn bộ lệnh RPC kèm `requestId`, người gửi, trạng thái và nội dung phản hồi/lỗi từ ESP32.
-11. **`/users` (Quản lý người dùng — Chỉ ADMIN)**: Tạo tài khoản, khóa/mở khóa, phân quyền `ADMIN`/`OPERATOR`/`VIEWER` và xem `Audit Log`.
-12. **`/settings` (Cài đặt)**: Kiểm tra sức khỏe hạ tầng (Backend, MySQL, HiveMQ, Client ID, Namespace), đổi mật khẩu và bật/tắt Dark Mode.
+## Giám sát và điều khiển
+
+- **Tổng quan** (`/dashboard`) hiển thị thông số môi trường, trạng thái relay, kết nối và cảnh báo gần đây.
+- **Giám sát cảm biến** (`/monitoring`) hiển thị tình trạng cảm biến DHT22, HC-SR04, sóng Wi-Fi và các mẫu mới nhất.
+- **Điều khiển thiết bị** (`/control`) cho phép chuyển AUTO/MANUAL, điều khiển từng relay và gửi lệnh dừng. Xem kết quả xử lý theo `requestId` ở **Nhật ký điều khiển** (`/history`). Trạng thái `SENT` cho biết backend đã gửi lệnh và đang chờ ESP32 phản hồi.
+
+## Tưới vườn rau hai luống
+
+1. Mở **Quản lý tưới tiêu** (`/irrigation`). Luống A là **Xà lách**, luống B là **Cải xanh**. Mỗi luống hiển thị độ ẩm đất, hai ngưỡng tưới và trạng thái van. Bể nước và bơm dùng chung nằm ở khu vực trung tâm trên màn hình rộng.
+2. Ở **AUTO**, ESP32 xử lý tưới theo ngưỡng. Khi chỉ có van mở, giao diện hiển thị **Van mở, bơm dừng**. Khi bơm cũng đang chạy theo telemetry, luống tương ứng hiển thị **Đang tưới**.
+3. Để tưới tay, tài khoản `ADMIN` hoặc `OPERATOR` chọn **Chuyển sang MANUAL** và đợi trạng thái cập nhật. Sau đó chọn **Tưới luống A**, **Tưới luống B** hoặc **Tưới cả hai luống**. Dùng **Dừng tưới ngay** khi cần dừng.
+4. Nếu nút tưới bị khóa, xem lý do ngay trên trang. Các nguyên nhân gồm mất telemetry mới, đang ở AUTO, lỗi cảm biến nước, khóa cạn nước hoặc chạm giới hạn bơm 60 giây.
+
+### Đọc nhật ký phiên tưới
+
+**Nhật ký phiên tưới** ở cuối trang có bộ lọc 1, 6 hoặc 24 giờ và hiển thị tối đa 50 phiên gần nhất.
+
+- Mỗi luống có một dòng riêng. Khi tưới cả hai, nhật ký có thể hiển thị hai dòng cùng thời điểm.
+- **Ghi nhận từ** là thời điểm backend nhận mẫu đầu tiên quan sát thấy bơm chạy và van luống mở. **Ghi nhận dừng** là thời điểm mẫu sau cho thấy luống đã ngừng tưới.
+- Khi mẫu dừng kèm cờ bảo vệ, nhật ký có thể ghi **Dừng do mực nước thấp**, **Dừng do lỗi cảm biến nước** hoặc **Dừng do quá 60 giây**.
+- Nếu kết nối hoặc chuỗi mẫu bị gián đoạn giữa phiên, nhật ký giữ thời điểm mẫu tưới cuối và hiển thị **Chưa xác nhận kết thúc**.
+
+Nhật ký đọc lại telemetry của thiết bị đã lưu trong MySQL. Trang **Nhật ký điều khiển** lưu riêng lệnh RPC và phản hồi. [Đặc tả API](API_SPECIFICATION.md#nhật-ký-phiên-tưới)
+
+## Các trang còn lại
+
+| Trang | Dùng để |
+| --- | --- |
+| **Điều khiển tự động** (`/automation`) | Xem và gửi các cặp ngưỡng hysteresis xuống ESP32 |
+| **Phân tích dữ liệu** (`/analytics`) | Chọn khoảng thời gian, xem biểu đồ, Min/TB/Max và xuất CSV |
+| **Cảnh báo** (`/alarms`) | Lọc và xác nhận đã đọc cảnh báo. Việc reset cảnh báo phần cứng dùng lệnh riêng ở trang điều khiển |
+| **Quản lý thiết bị** (`/devices`) | Xem trạng thái, thông tin MQTT và sự kiện kết nối của ESP32 |
+| **Quản lý nông trại** (`/farms`) | Xem các nông trại được cấp quyền và quản trị bằng tài khoản `ADMIN` |
+| **Quản lý người dùng** (`/users`) | `ADMIN` quản lý tài khoản, vai trò, nông trại được gán và audit log |
+| **Cài đặt** (`/settings`) | Kiểm tra hạ tầng, đổi mật khẩu và chọn giao diện sáng/tối |

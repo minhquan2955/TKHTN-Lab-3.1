@@ -25,6 +25,20 @@ Tài liệu Swagger tương tác: `http://localhost:8080/swagger-ui.html`.
 - `GET /statistics?from=&to=` — Thống kê `min`, `max`, `avg` cho 6 đại lượng + `recordCount` + `maxPumpRuntime`.
 - `GET /export?from=&to=` — Tải xuống file `telemetry-device-{id}.csv`.
 
+### Nhật ký phiên tưới
+
+`GET /api/v1/devices/{id}/telemetry/irrigation-sessions?hours=1` yêu cầu Bearer token và quyền xem thiết bị. `hours` nhận số nguyên từ 1 đến 24, mặc định là 1. API trả một mảng tối đa 50 phiên, mới nhất trước, hoặc `[]` khi khoảng thời gian đã chọn chưa có phiên tưới.
+
+| Trường | Ý nghĩa |
+| --- | --- |
+| `firstSampleId`, `zone` | ID mẫu telemetry đầu tiên của phiên và luống `A` hoặc `B`. Hai trường này nhận diện một dòng trong kết quả. |
+| `autoModeAtStart` | Chế độ của ESP32 trong mẫu đầu tiên quan sát được. |
+| `firstSeenAt`, `lastSeenAt` | Thời điểm backend ghi mẫu tưới đầu và cuối trong khoảng truy vấn, theo ISO 8601. |
+| `stoppedAt` | Thời điểm ghi nhận dừng hoặc `null` khi phiên đang chạy hoặc chưa xác nhận kết thúc. |
+| `outcome` | `RUNNING`, `STOPPED`, `LOW_WATER`, `WATER_SENSOR_ERROR`, `PUMP_TIMEOUT` hoặc `UNCONFIRMED`. |
+
+Trang tưới tải lại danh sách khoảng 10 giây một lần. Luồng STOMP bên dưới cập nhật trạng thái bơm, van và cảm biến đang hiển thị.
+
 ## 4. Device Control / RPC (`/api/v1/devices/{id}/commands`, `/api/v1/commands`)
 - `POST /devices/{id}/commands` (`ADMIN`, `OPERATOR`) — Gửi `{method, params}` → trả `202 Accepted` với `requestId` và trạng thái ban đầu `SENT`.
 - `GET /devices/{id}/commands` — Lịch sử lệnh của thiết bị.

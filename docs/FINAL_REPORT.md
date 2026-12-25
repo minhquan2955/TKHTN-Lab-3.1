@@ -1,7 +1,7 @@
 # BÁO CÁO TỔNG KẾT ĐỀ TÀI LAB 3.1 — HỆ THỐNG QUẢN LÝ NÔNG TRẠI THÔNG MINH (SMART FARM IoT)
 
 ## 1. Giới thiệu đề tài
-Đề tài xây dựng hệ thống quản lý nông trại thông minh **Smart Farm IoT (Lab 3.1)** chuyển đổi hoàn toàn từ nền tảng ThingsBoard Cloud sang kiến trúc tự xây dựng: **ESP32 (Wokwi) ↔ HiveMQ Public Broker ↔ Java 21 Spring Boot ↔ MySQL 8.4 ↔ React + TypeScript Dashboard**.
+Đề tài **Smart Farm IoT · Vườn rau hai luống** thực hiện mục 3.1 của Lab Thiết kế hệ thống nhúng. Người dùng giám sát môi trường, điều khiển thiết bị điện và tưới từ xa trên máy tính hoặc điện thoại. ESP32 chạy trên Wokwi, trao đổi dữ liệu với Spring Boot qua HiveMQ. Backend lưu dữ liệu trong MySQL và phục vụ dashboard React qua REST và STOMP WebSocket.
 
 ## 2. Phân tích yêu cầu
 - Giám sát realtime các thông số môi trường: nhiệt độ, độ ẩm không khí, độ ẩm đất khu vực A & B, cường độ ánh sáng, mực nước & khoảng cách mặt nước.
@@ -70,13 +70,13 @@ Xây dựng bằng Java 21 LTS và Spring Boot 3.4.5, gồm 15 module nghiệp v
 Cơ sở dữ liệu `smartfarm` dùng MySQL 8.4 (InnoDB, utf8mb4) gồm 14 bảng chuẩn hóa, tách `actuator_states` khỏi `telemetry`, quản lý phiên bản bởi Flyway. Chi tiết tại [DATABASE_DESIGN.md](DATABASE_DESIGN.md).
 
 ## 11. React Dashboard
-Xây dựng bằng React 18 + Vite + TypeScript + Tailwind CSS + Recharts + Zustand + STOMP Client gồm đầy đủ 13 trang tiếng Việt, hỗ trợ Light/Dark mode và responsive trên di động. Chi tiết tại [USER_GUIDE.md](USER_GUIDE.md).
+Dashboard dùng React 18, TypeScript và STOMP, hỗ trợ màn hình máy tính và điện thoại. Trang tưới tổ chức trạng thái theo luống A · Xà lách, luống B · Cải xanh, với bể và bơm dùng chung. Nhật ký hiển thị tối đa 50 phiên trong khoảng 1, 6 hoặc 24 giờ và ghi rõ khi chưa xác nhận được thời điểm kết thúc. [Hướng dẫn sử dụng](USER_GUIDE.md#tưới-vườn-rau-hai-luống)
 
 ## 12. Luồng Telemetry
 ESP32 đóng gói 26 trường JSON (bỏ qua giá trị nhiệt độ/ẩm/mực nước khi cảm biến lỗi) → HiveMQ → `MqttMessageHandler` đẩy qua `mqttMessageExecutor` bất đồng bộ → `TelemetryService` lưu `NULL` cho giá trị lỗi, cập nhật `actuator_states`, kiểm tra ngưỡng cảnh báo và broadcast STOMP `/topic/telemetry/{deviceId}`.
 
 ## 13. Luồng RPC
-Dashboard gửi `POST /api/v1/devices/{id}/commands` → Backend kiểm tra quyền & trạng thái `ONLINE` → lưu `PENDING` → publish MQTT `retained=false` kèm `expiresAt` → cập nhật `SENT` → ESP32 kiểm tra dedup/hạn dùng/an toàn → xuất GPIO & gửi `rpc/response/{requestId}` → Backend khớp `requestId` + `deviceCode` → cập nhật `SUCCESS`/`REJECTED` và đẩy qua WebSocket. Nếu quá `10s` không phản hồi, `CommandTimeoutService` chuyển sang `TIMEOUT` và không auto-retry.
+Dashboard gửi `POST /api/v1/devices/{id}/commands`. Backend kiểm tra quyền và trạng thái `ONLINE`, sau đó lưu lệnh `PENDING` và publish MQTT với `retained=false` kèm `expiresAt`. Backend chuyển lệnh đã gửi sang `SENT`, rồi đối chiếu `requestId` và thiết bị trong phản hồi của ESP32 để cập nhật `SUCCESS` hoặc `REJECTED`. Lệnh hết `COMMAND_TIMEOUT_SECONDS` (25 giây theo mẫu triển khai) chuyển sang `TIMEOUT` và không được tự gửi lại.
 
 ## 14. Edge Computing
 Toàn bộ logic an toàn cuối cùng nằm trực tiếp trên ESP32: đọc cảm biến, Hysteresis, Hydraulic Interlock (`500ms`), khóa cạn nước (`<15%` / `>=20%`) và giới hạn bơm `60s`.
@@ -91,10 +91,10 @@ Kết hợp 4 lớp: (1) Trễ mở van `500ms` trước khi cấp điện bơm;
 Triển khai JWT HS256, Refresh Token Rotation, BCrypt (cost 12), RBAC (`ADMIN`/`OPERATOR`/`VIEWER`), kiểm soát truy cập theo nông trại, Login Rate Limit (5 lần/5 phút), WebSocket JWT Auth và Audit Log. Chi tiết tại [SECURITY.md](SECURITY.md).
 
 ## 18. Kiểm thử
-Thực hiện kiểm thử đa tầng: JUnit 5 Backend, Vitest Frontend, và kiểm thử E2E thực tế qua HiveMQ Public Broker (`scripts/e2e-test.mjs`). Kết quả chi tiết ghi nhận trung thực tại [TEST_REPORT.md](TEST_REPORT.md) và [MQTT_TEST_REPORT.md](MQTT_TEST_REPORT.md).
+Bản Vườn rau hai luống đã qua kiểm thử JUnit, Vitest và build frontend. Báo cáo MQTT lưu kết quả lần kiểm thử nền tảng bằng client mô phỏng giao thức qua HiveMQ. Kiểm thử đầu cuối bản hai luống trên Wokwi và điện thoại vẫn cần thực hiện theo kịch bản demo. [Báo cáo kiểm thử](TEST_REPORT.md) · [Báo cáo MQTT](MQTT_TEST_REPORT.md)
 
 ## 19. Kết quả thực hiện
-Hệ thống hoàn chỉnh từ Firmware, Backend, MySQL, React Dashboard đến Docker Compose đã được xây dựng, build sạch và kiểm chứng luồng E2E thực tế qua `broker.hivemq.com`.
+Repo cung cấp firmware, backend, dashboard và cấu hình Docker Compose. Dashboard có luồng giám sát môi trường, điều khiển thiết bị, tưới theo luống và xem nhật ký từ telemetry lưu trong MySQL.
 
 ## 20. Hạn chế
 - `broker.hivemq.com:1883` là broker công cộng không có TLS/Auth (chỉ phù hợp mô phỏng Lab).
@@ -107,4 +107,4 @@ Hệ thống hoàn chỉnh từ Firmware, Backend, MySQL, React Dashboard đến
 - Tích hợp cảm biến lưu lượng nước thật để thống kê sản lượng tưới tiêu.
 
 ## 22. Kết luận
-Hệ thống Smart Farm IoT đáp ứng trọn vẹn mục tiêu chuyển đổi từ ThingsBoard Cloud sang kiến trúc tự chủ chuẩn công nghiệp, đảm bảo an toàn phần cứng tại biên và trải nghiệm giám sát/điều khiển realtime tin cậy.
+Lab kết hợp giám sát môi trường, điều khiển thiết bị từ xa và quản lý tưới hai luống. ESP32 thực hiện các kiểm tra an toàn tại chỗ. Dashboard dùng trạng thái thiết bị quan sát được để hiển thị diễn tiến tưới và phản hồi lệnh.
